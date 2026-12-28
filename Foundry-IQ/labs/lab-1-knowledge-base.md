@@ -1,0 +1,319 @@
+# Lab 1 — From an index to a grounded answer
+
+**25 minutes** · Cookbook 1: `Foundry-IQ/1-Foundry-IQ-Unlocking-Knowledge-for-Agents`
+
+---
+
+## What you're building
+
+By the end of this lab you will ask a question in plain English and get back a written answer with citations pointing at the documents it came from — not a list of search hits.
+
+Three pieces, in order:
+
+```
+documents  →  search index  →  knowledge source  →  knowledge base  →  cited answer
+```
+
+- **Search index** — where the chunks and their vectors live.
+- **Knowledge source** — a pointer that tells Foundry IQ where the data is and which fields identify it for citations.
+- **Knowledge base** — the source plus a model, plus the instruction to synthesize an answer rather than return raw chunks.
+
+**Done when:** you have printed a synthesized answer, at least one reference, and the activity log for a question about your documents.
+
+---
+
+## Before you start
+
+- [`00-setup.md`](00-setup.md) complete, `az login` done.
+- `.env` loaded, verification script passing.
+- Cookbook 1 open beside you. Run its cells; these steps are the narration.
+
+> Every code block appears in **Python** and **C#**. The cookbooks are Python, so that's the verified path; the C# mirrors the same objects in .NET naming. Both SDKs are preview — if a name doesn't resolve, trust IntelliSense and the cookbook over this file.
+
+---
+
+## Step 1 — Create the index and load documents
+
+*(~6 min)*
+
+Open the cookbook notebook and run the setup and index-creation cells. What it builds:
+
+- A text field for the chunk content and a vector field (3072 dimensions for `text-embedding-3-large`).
+- A **vector search profile** using HNSW, with an Azure OpenAI vectorizer pointed at your embedding deployment — so the service embeds your text for you at index and query time.
+- A **semantic configuration**. This is not optional: agentic retrieval requires it.
+
+Then it uploads the sample documents (the NASA *Earth at Night* set).
+
+> **Using your own documents instead?** You can, but do it in the stretch section at the end. Getting a known-good corpus working first means that when something breaks in step 3, you know it isn't your data.
+
+**Checkpoint 1** — in the Azure portal, your index exists and shows a document count greater than zero.
+
+---
+
+## Step 2 — Create the knowledge source
+
+*(~4 min)*
+
+A knowledge source wraps the index and declares which fields carry the identity of a chunk, so citations can point back at something real.
+
+**Python**
+
+```python
+knowledge_source = SearchIndexKnowledgeSource(
+    name=KNOWLEDGE_SOURCE_NAME,
+    description="NASA Earth at Night data",
+    search_index_parameters=SearchIndexKnowledgeSourceParameters(
+        search_index_name=INDEX_NAME,
+        source_data_fields=[
+            SearchIndexFieldReference(name="id"),
+            SearchIndexFieldReference(name="page_number"),
+        ],
+    ),
+)
+
+index_client.create_or_update_knowledge_source(knowledge_source=knowledge_source)
+```
+
+**C#**
+
+```csharp
+var credential  = new DefaultAzureCredential();
+var indexClient = new SearchIndexClient(new Uri(searchEndpoint), credential);
+
+var knowledgeSource = new SearchIndexKnowledgeSource(
+    name: knowledgeSourceName,
+    searchIndexParameters: new SearchIndexKnowledgeSourceParameters(indexName)
+    {
+        SourceDataFields =
+        {
+            new SearchIndexFieldReference("id"),
+            new SearchIndexFieldReference("page_number"),
+        }
+    })
+{
+    Description = "NASA Earth at Night data"
+};
+
+await indexClient.CreateOrUpdateKnowledgeSourceAsync(knowledgeSource);
+```
+
+The `source_data_fields` are what you'll see coming back in references later. Choose fields a human could use to find the original — an id, a page number, a title, a URL.
+
+**Checkpoint 2** — the call returns without error and the knowledge source is listed on your search service.
+
+---
+
+## Step 3 — Create the knowledge base
+
+*(~5 min)*
+
+The knowledge base is where retrieval stops being search and starts being an answer. It pairs your source with a model and tells it what to produce.
+
+**Python**
+
+```python
+knowledge_base = KnowledgeBase(
+    name=KNOWLEDGE_BASE_NAME,
+    models=[
+        KnowledgeBaseAzureOpenAIModel(
+            azure_open_ai_parameters=AzureOpenAIVectorizerParameters(
+                resource_url=AOAI_ENDPOINT,
+                deployment_name=GPT_DEPLOYMENT,
+                model_name=GPT_MODEL,
+            )
+        )
+    ],
+    knowledge_sources=[KnowledgeSourceReference(name=KNOWLEDGE_SOURCE_NAME)],
+    output_mode=KnowledgeRetrievalOutputMode.ANSWER_SYNTHESIS,
+    answer_instructions="Provide a concise, informative answer grounded in the retrieved documents.",
+)
+
+index_client.create_or_update_knowledge_base(knowledge_base)
+```
+
+**C#**
+
+```csharp
+var knowledgeBase = new KnowledgeBase(knowledgeBaseName)
+{
+    Models =
+    {
+        new KnowledgeBaseAzureOpenAIModel(
+            new AzureOpenAIVectorizerParameters
+            {
+                ResourceUri     = new Uri(aoaiEndpoint),
+                DeploymentName  = gptDeployment,
+                ModelName       = gptModel,
+            })
+    },
+    KnowledgeSources = { new KnowledgeSourceReference(knowledgeSourceName) },
+    OutputMode         = KnowledgeRetrievalOutputMode.AnswerSynthesis,
+    AnswerInstructions = "Provide a concise, informative answer grounded in the retrieved documents.",
+};
+
+await indexClient.CreateOrUpdateKnowledgeBaseAsync(knowledgeBase);
+```
+
+Two things to notice:
+
+**`output_mode=ANSWER_SYNTHESIS`** is the switch. Without it you get ranked chunks back and you're writing the answer yourself. With it, the knowledge base writes the answer and attaches citations.
+
+**`answer_instructions`** is your steering. It shapes tone, length and format of every answer this knowledge base produces. Worth coming back to in the stretch section.
+
+**Checkpoint 3** — the knowledge base exists.
+
+---
+
+## Step 4 — Ask it something
+
+*(~6 min)*
+
+**Python**
+
+```python
+retrieval_client = KnowledgeBaseRetrievalClient(
+    endpoint=SEARCH_ENDPOINT,
+    knowledge_base_name=KNOWLEDGE_BASE_NAME,
+    credential=credential,
+)
+
+result = retrieval_client.retrieve(
+    retrieval_request=KnowledgeBaseRetrievalRequest(
+        messages=[
+            KnowledgeBaseMessage(
+                role="user",
+                content=[KnowledgeBaseMessageTextContent(text=query)],
+            )
+        ],
+        knowledge_source_params=[
+            SearchIndexKnowledgeSourceParams(
+                knowledge_source_name=KNOWLEDGE_SOURCE_NAME,
+                include_references=True,
+                include_reference_source_data=True,
+            )
+        ],
+        include_activity=True,
+        retrieval_reasoning_effort=KnowledgeRetrievalLowReasoningEffort(),
+    )
+)
+```
+
+**C#**
+
+```csharp
+var retrievalClient = new KnowledgeBaseRetrievalClient(
+    endpoint: new Uri(searchEndpoint),
+    knowledgeBaseName: knowledgeBaseName,
+    credential: credential);
+
+var request = new KnowledgeBaseRetrievalRequest
+{
+    Messages =
+    {
+        new KnowledgeBaseMessage("user")
+        {
+            Content = { new KnowledgeBaseMessageTextContent(query) }
+        }
+    },
+    KnowledgeSourceParams =
+    {
+        new SearchIndexKnowledgeSourceParams(knowledgeSourceName)
+        {
+            IncludeReferences          = true,
+            IncludeReferenceSourceData = true,
+        }
+    },
+    IncludeActivity          = true,
+    RetrievalReasoningEffort = new KnowledgeRetrievalLowReasoningEffort(),
+};
+
+var result = await retrievalClient.RetrieveAsync(request);
+```
+
+Try a question with two parts in it, so you can watch the planner split it:
+
+> "Why is the Nile visible from space at night, and how does that compare to the Sahara?"
+
+Now print three things, separately:
+
+1. **The answer** — the synthesized text.
+2. **The references** — what it cited, including the source data fields you declared in step 2.
+3. **The activity log** (`include_activity=True`) — the sub-queries it generated, which sources it searched, and what came back.
+
+The activity log is the lab's real payload. It is how you answer "where did this come from" later, and it is the first place you look when an agent answers from the wrong source.
+
+**Checkpoint 4** — you can point at a specific sub-query in the activity log and say why the planner wrote it.
+
+---
+
+## Minimum path
+
+Steps 1 through 4, checkpoint 4 reached. If you're there, you've built the thing the next two labs sit on.
+
+---
+
+## Stretch
+
+Pick whichever interests you — no need to do all three.
+
+**Change the answer instructions.** Rewrite `answer_instructions` ("answer in bullet points", "always state what you could not find", "answer as if for a non-technical reader"), update the knowledge base, and re-run the same question. This is the cheapest control surface in the whole system and most people never touch it.
+
+**Add a second source** *(Cookbook 2)*. Create an `AzureBlobKnowledgeSource` over a container of PDFs:
+
+**Python**
+
+```python
+blob_source = AzureBlobKnowledgeSource(
+    name=BLOB_KNOWLEDGE_SOURCE_NAME,
+    description="Product manuals and documentation in Blob Storage",
+    azure_blob_parameters=AzureBlobKnowledgeSourceParameters(
+        connection_string=BLOB_CONNECTION_STRING,
+        container_name=BLOB_CONTAINER_NAME,
+    ),
+)
+```
+
+**C#**
+
+```csharp
+var blobSource = new AzureBlobKnowledgeSource(
+    name: blobKnowledgeSourceName,
+    azureBlobParameters: new AzureBlobKnowledgeSourceParameters(
+        connectionString: blobConnectionString,
+        containerName: blobContainerName))
+{
+    Description = "Product manuals and documentation in Blob Storage"
+};
+
+await indexClient.CreateOrUpdateKnowledgeSourceAsync(blobSource);
+```
+
+Foundry IQ runs the whole ingestion pipeline for you here — discovery, chunking, embedding, indexing. Add it to the knowledge base's `knowledge_sources` and ask a question that spans both. Watch the activity log choose which source to search.
+
+**Try your own documents.** Swap the sample corpus for something from your own work. Ask it a question you already know the answer to, and see whether the citations point where you'd expect.
+
+---
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+|---------|--------------|
+| 403 on any call | Role assignments missing or still propagating. Recheck [`00-setup.md`](00-setup.md) step 3, wait a minute, retry. |
+| Knowledge base creation fails | Semantic configuration missing from the index, or the model deployment name in `.env` doesn't match what's deployed. |
+| Answer comes back empty or "I don't know" | Index has no documents, or the question is outside the corpus. Check the document count first. |
+| Vectorizer errors at query time | The Azure OpenAI vectorizer can't reach your embedding deployment — check the deployment name and the Cognitive Services User role. |
+| `ImportError` on a class name | Preview SDK drift. Check the class name in the cookbook notebook for your installed version. |
+
+---
+
+## Cleanup
+
+Leave everything running — Labs 2 and 3 build directly on this knowledge base. Teardown is in Lab 3.
+
+---
+
+## What just happened
+
+You turned a pile of documents into something an agent can ask questions of. You didn't write a retrieval loop, a reranker, a chunker, or a citation formatter. What you wrote was three object definitions and one call.
+
+The next lab is about who gets to make that call.

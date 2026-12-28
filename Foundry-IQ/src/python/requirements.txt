@@ -1,0 +1,5 @@
+# agentic retrieval lives in a preview release — install with --pre
+azure-search-documents>=11.7.0b1
+azure-ai-projects
+azure-identity
+python-dotenv
