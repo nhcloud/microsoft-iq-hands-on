@@ -21,7 +21,7 @@ Community workshop materials for the Microsoft IQ platform: slides, lab guides a
 
 **A hands-on workshop on grounding Microsoft Foundry agents with Foundry IQ.**
 
-You build a knowledge base over your own documents, publish it as an MCP endpoint, and put two different kinds of agent in front of it — then compare who should own the retrieval loop.
+You build a knowledge base over your own documents, publish it as an MCP endpoint, and put a Foundry agent in front of it — then compare who should own the agent loop: Foundry, or your own framework.
 
 | | |
 |---|---|

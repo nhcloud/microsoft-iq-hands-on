@@ -38,11 +38,11 @@ Three levels, passed as `retrieval_reasoning_effort` on the request:
 
 | Level | Class | What it does |
 |-------|-------|--------------|
-| Minimal | `KnowledgeRetrievalMinimalReasoningEffort()` | No LLM planning. You supply the search intents; it searches and reranks. Fastest, cheapest. |
+| Minimal | `KnowledgeRetrievalMinimalReasoningEffort()` | No LLM query planning. You supply the search intents; it searches and reranks. Fastest, cheapest. |
 | Low | `KnowledgeRetrievalLowReasoningEffort()` | Default. An LLM decomposes the question into sub-queries and picks which sources to search. |
 | Medium | `KnowledgeRetrievalMediumReasoningEffort()` | Adds an evaluation pass: is this enough to answer? If not, it runs refined queries and searches again. |
 
-Run the same question at all three and compare the time, the activity steps and the references:
+Run the same question at all three and compare the time, the activity steps and the references. The sample sends one untimed request first, so connection setup doesn't skew the results:
 
 **Python**
 
@@ -84,6 +84,8 @@ var request = new KnowledgeBaseRetrievalRequest
 Swap the effort class to compare — `KnowledgeRetrievalLowReasoningEffort` / `KnowledgeRetrievalMediumReasoningEffort` in both languages.
 
 Note the shape change: **minimal takes `intents`, not `messages`.** You're no longer handing it a conversation to interpret — you're handing it a search to run.
+
+Minimal is usually the quickest because it skips query planning. It isn't free of model calls, though: this knowledge base also writes the answer (`ANSWER_SYNTHESIS`), and that uses a model at every effort level. Times vary, so run it more than once before you draw conclusions.
 
 **Checkpoint 1** — you can state, for your corpus and your question, which effort level you'd ship and why. There's no universally right answer; that's the point.
 
@@ -130,7 +132,7 @@ var mcpEndpoint =
 
 The tool it exposes is `knowledge_base_retrieve`. Any MCP-capable client can call it — which includes agent frameworks you haven't written yet, and desktop MCP clients. That portability is the whole argument for this path.
 
-The agent also needs a way to sign in to that endpoint. The sample creates a **project connection** of type `RemoteTool`, which tells Foundry to call the endpoint as the project's managed identity. There is no key to store. It's one REST call; see `create_connection` in [`lab2.py`](../src/python/lab2.py#L87) or `CreateConnectionAsync` in [`Lab2.cs`](../src/dotnet/Lab2.cs#L82). You don't need to create anything in the portal.
+The agent also needs a way to sign in to that endpoint. The sample creates a **project connection** of type `RemoteTool`, which tells Foundry to call the endpoint as the project's managed identity. There is no key to store. It's one REST call; see `create_connection` in [`lab2.py`](../src/python/lab2.py#L90) or `CreateConnectionAsync` in [`Lab2.cs`](../src/dotnet/Lab2.cs#L85). You don't need to create anything in the portal.
 
 The connection says *who* calls the endpoint. What lets that identity in is the **Search Index Data Reader** role you gave it in setup (row 4).
 
@@ -267,4 +269,4 @@ Keep everything — Lab 3 uses the same connection.
 
 You stopped calling retrieval and started offering it. The agent now owns the decision about when knowledge is needed, and your knowledge base became a tool that anything speaking MCP can use.
 
-You also wrote the plumbing yourself: the tool definition, the agent definition, the connection. The next lab asks what happens when Foundry owns that instead.
+You also defined the plumbing: the tool, the agent, the connection. Foundry ran the agent loop, but because the knowledge base is just an MCP endpoint, an agent built with your own framework could call it the same way. The next lab looks from the other side: an app that knows only the agent's name.

@@ -6,9 +6,9 @@
 
 ## What you're building
 
-Same knowledge base. Same job. Different owner of the loop.
+Same knowledge base. Same job. This time you look at it from the calling application's side.
 
-In Lab 2 you wrote the agent and wired the tool yourself. Here the agent lives in Microsoft Foundry with its knowledge already attached — you call it, and the retrieval happens inside a run you didn't orchestrate. Then you read the run's output items to prove what it did.
+In Lab 2 one script did everything: it created the connection, defined the agent and asked the questions. Here those jobs are separate. You create the agent once, with its knowledge attached, and then your application calls it by name. The retrieval happens inside a run you didn't orchestrate. Then you read the run's output items to prove what it did.
 
 ```
 your code  ──▶  Foundry agent (knowledge attached)  ──▶  retrieval happens inside the run
@@ -54,7 +54,7 @@ python lab3.py create
 dotnet run -- lab3 create
 ```
 
-From code it's the same create-version call you made in Lab 2. The difference isn't the API surface — it's that this agent now exists as a durable, versioned thing in your project that other people and other apps can call, rather than an object that lives in your script.
+From code it's the same create-version call you made in Lab 2. It even reuses Lab 2's agent definition, and Foundry runs the loop for both. What changes is how you treat it: a durable, versioned thing in your project that other people and other apps can call, separate from the code that calls it.
 
 **Checkpoint 1** — sign in to [ai.azure.com](https://ai.azure.com), pick your project, and open its list of agents. `workshop-foundry-agent` is there, with the knowledge base's MCP tool attached.
 
@@ -202,7 +202,7 @@ Steps 1, 3 and 4. The playground (step 2) is optional if you're behind, but it's
 |---------|--------------|
 | Agent runs but never retrieves | Knowledge not actually attached, or instructions don't direct it to use the knowledge base. |
 | 401/403/405 or `tool_user_error` in the run | The Foundry **project's** managed identity needs **Search Index Data Reader** on the search service ([setup step 5](00-setup.md#5-grant-permissions), row 4). |
-| Works in the playground, fails from code | You're authenticating as yourself in the playground. Check `DefaultAzureCredential` is picking up the right identity in your script. |
+| Works in the playground, fails from code | The playground uses your portal sign-in. Run the setup check and see that `signed in as` shows the same account. |
 | Run completes with an empty answer | Retrieval returned nothing — check the knowledge base directly with the Lab 1 client to isolate which half is broken. |
 | No `threads` or `runs` on the client | Those belong to the previous agents API. Use conversations and responses, as above. |
 
@@ -210,9 +210,9 @@ Steps 1, 3 and 4. The playground (step 2) is optional if you're behind, but it's
 
 ## The comparison
 
-You've now built the same capability twice. Fill this in from your own experience before we discuss it:
+In both labs, Foundry ran the agent loop. The real choice is whether to keep it that way, or to run the loop in your own agent framework and call the knowledge base's MCP endpoint from there. Lab 2 showed that the endpoint makes this possible. Fill this in before we discuss it:
 
-| | **[Lab 2](lab-2-agent-mcp-tool.md)** — your code + MCP tool | **Lab 3** — Foundry agent + attached knowledge |
+| | **Your own agent** + MCP tool | **Foundry agent** + attached knowledge |
 |---|---|---|
 | Who owns the loop | | |
 | Tuning retrieval parameters | | |
@@ -264,6 +264,6 @@ Keeping it? Fine — but set a calendar reminder. A forgotten search service is 
 
 ## What just happened
 
-Over three labs you built a knowledge base, published it as a tool, and put two different kinds of agent in front of it. The retrieval never changed. What changed each time was who decided to call it.
+Over three labs you built a knowledge base, published it as a tool, and called it three ways: directly from your code, through an agent you had just defined, and from an app that knew only an agent's name. The knowledge base never changed. What changed was who decided to call it.
 
 That's the whole idea: grounding is not something you bolt onto an agent at the end. It's a tool the agent reaches for, and your job is to decide who holds the handle.

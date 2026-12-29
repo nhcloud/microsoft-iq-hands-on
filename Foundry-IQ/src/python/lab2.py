@@ -73,6 +73,9 @@ def compare_effort() -> None:
         ),
     }
 
+    # Untimed warm-up, so sign-in and connection setup don't count against the first run
+    client.retrieve(runs["minimal"])
+
     print(f"{'effort':<10}{'seconds':<10}{'activity':<10}references")
     for name, request in runs.items():
         started = time.perf_counter()

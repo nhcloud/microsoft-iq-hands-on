@@ -38,6 +38,9 @@ static class Lab2
                 RetrievalReasoningEffort = new KnowledgeRetrievalMediumReasoningEffort() }),
         ];
 
+        // Untimed warm-up, so sign-in and connection setup don't count against the first run
+        await client.RetrieveAsync(runs[0].Request);
+
         Console.WriteLine($"{"effort",-10}{"seconds",-10}{"activity",-10}references");
         foreach (var (name, request) in runs)
         {
