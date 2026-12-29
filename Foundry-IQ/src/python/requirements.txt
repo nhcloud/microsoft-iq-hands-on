@@ -1,5 +1,8 @@
-# agentic retrieval lives in a preview release — install with --pre
-azure-search-documents>=11.7.0b1
-azure-ai-projects
-azure-identity
-python-dotenv
+# Pinned on purpose: agentic retrieval is in preview and class names move between releases.
+# azure-search-documents matches the version the Microsoft cookbooks use, and the
+# Azure.Search.Documents version in ../dotnet/FoundryIqLab.csproj.
+azure-search-documents==12.1.0b1
+azure-ai-projects==2.12.1
+azure-identity==1.27.1
+python-dotenv==1.2.5
+requests==2.34.2

@@ -1,6 +1,6 @@
 # Lab 2 — Your agent calls the knowledge base over MCP
 
-**22 minutes** · Cookbook 3: `Foundry-IQ/3-Foundry-IQ-Querying-the-Multi-Source-AI-Knowledge-Bases`
+**22 minutes** · Python: [`lab2.py`](../src/python/lab2.py) · C#: [`Lab2.cs`](../src/dotnet/Lab2.cs)
 
 ---
 
@@ -21,9 +21,9 @@ your agent  ──calls──▶  MCP endpoint  ──▶  knowledge base  ─�
 ## Before you start
 
 - [Lab 1](lab-1-knowledge-base.md) complete; your knowledge base answers questions.
-- `KNOWLEDGE_BASE_NAME` and `SEARCH_ENDPOINT` in `.env`.
+- `PROJECT_ENDPOINT` and `PROJECT_RESOURCE_ID` in `.env`, both for the same project.
 
-> Code appears in **Python** and **C#**. Python is the verified cookbook path; the C# mirrors it in .NET naming. Both SDKs are preview — trust IntelliSense over this file when a name differs.
+> Every step runs in **Python** or **C#**: same steps, same resource names, so you can even build in one and query from the other. Run Python commands from `Foundry-IQ/src/python` and C# commands from `Foundry-IQ/src/dotnet`. The snippets below are excerpts from [`lab2.py`](../src/python/lab2.py) and [`Lab2.cs`](../src/dotnet/Lab2.cs).
 
 ---
 
@@ -41,7 +41,21 @@ Three levels, passed as `retrieval_reasoning_effort` on the request:
 | Low | `KnowledgeRetrievalLowReasoningEffort()` | Default. An LLM decomposes the question into sub-queries and picks which sources to search. |
 | Medium | `KnowledgeRetrievalMediumReasoningEffort()` | Adds an evaluation pass: is this enough to answer? If not, it runs refined queries and searches again. |
 
-Run the same question at all three. Time each one, and read the activity log each time.
+Run the same question at all three and compare the time, the activity steps and the references:
+
+**Python**
+
+```bash
+python lab2.py effort
+```
+
+**C#**
+
+```bash
+dotnet run -- lab2 effort
+```
+
+The request for minimal looks like this:
 
 **Python**
 
@@ -61,10 +75,7 @@ KnowledgeBaseRetrievalRequest(
 // minimal: you provide the intents, no LLM planning happens
 var request = new KnowledgeBaseRetrievalRequest
 {
-    Intents =
-    {
-        new KnowledgeRetrievalSemanticIntent("your explicit search phrase here")
-    },
+    Intents = { new KnowledgeRetrievalSemanticIntent("your explicit search phrase here") },
     RetrievalReasoningEffort = new KnowledgeRetrievalMinimalReasoningEffort(),
 };
 ```
@@ -82,6 +93,20 @@ Here's the thing to carry into the rest of the lab: **if your agent is already p
 ## Step 2 — Publish the knowledge base as an MCP endpoint
 
 *(~3 min)*
+
+Steps 2 to 4 are one command:
+
+**Python**
+
+```bash
+python lab2.py
+```
+
+**C#**
+
+```bash
+dotnet run -- lab2
+```
 
 Your knowledge base already has an MCP endpoint. You don't deploy anything — you just address it:
 
@@ -102,11 +127,11 @@ var mcpEndpoint =
     $"/mcp?api-version=2025-11-01-Preview";
 ```
 
-> The api-version moves. Take the current one from the cookbook you cloned rather than from this file.
-
 The tool it exposes is `knowledge_base_retrieve`. Any MCP-capable client can call it — which includes agent frameworks you haven't written yet, and desktop MCP clients. That portability is the whole argument for this path.
 
-**Checkpoint 2** — you have the endpoint URL assembled and printed.
+The agent also needs a way to sign in to that endpoint. The sample creates a **project connection** of type `RemoteTool`, which tells Foundry to call the endpoint as the project's managed identity. There is no key to store. It's one REST call; see `create_connection` / `CreateConnectionAsync`.
+
+**Checkpoint 2** — the endpoint URL is printed and the connection is ready.
 
 ---
 
@@ -130,7 +155,7 @@ mcp_kb_tool = MCPTool(
 agent = project_client.agents.create_version(
     agent_name="workshop-kb-agent",
     definition=PromptAgentDefinition(
-        model=MODEL_DEPLOYMENT,
+        model=GPT_DEPLOYMENT,
         instructions=(
             "You answer questions about the documents in your knowledge base. "
             "Always cite what you used. If the knowledge base has nothing relevant, "
@@ -144,35 +169,36 @@ agent = project_client.agents.create_version(
 **C#**
 
 ```csharp
-var projectClient = new AIProjectClient(
-    new Uri(projectEndpoint), new DefaultAzureCredential());
+var projectClient = new AIProjectClient(new Uri(projectEndpoint), credential);
 
-var mcpKbTool = new MCPTool(
+var knowledgeTool = ResponseTool.CreateMcpTool(
     serverLabel: "knowledge-base",
-    serverUrl: new Uri(mcpEndpoint))
+    serverUri: new Uri(mcpEndpoint),
+    allowedTools: new McpToolFilter { ToolNames = { "knowledge_base_retrieve" } },
+    toolCallApprovalPolicy: new McpToolCallApprovalPolicy(
+        DefaultMcpToolCallApprovalPolicy.NeverRequireApproval));
+knowledgeTool.ProjectConnectionId = projectConnectionName;
+
+var definition = new DeclarativeAgentDefinition(gptDeployment)
 {
-    RequireApproval     = "never",
-    AllowedTools        = { "knowledge_base_retrieve" },
-    ProjectConnectionId = projectConnectionName,
+    Instructions =
+        "You answer questions about the documents in your knowledge base. " +
+        "Always cite what you used. If the knowledge base has nothing relevant, " +
+        "say so plainly rather than answering from general knowledge.",
+    Tools = { knowledgeTool },
 };
 
-var agent = await projectClient.Agents.CreateVersionAsync(
-    agentName: "workshop-kb-agent",
-    definition: new PromptAgentDefinition(modelDeployment)
-    {
-        Instructions =
-            "You answer questions about the documents in your knowledge base. " +
-            "Always cite what you used. If the knowledge base has nothing relevant, " +
-            "say so plainly rather than answering from general knowledge.",
-        Tools = { mcpKbTool },
-    });
+ProjectsAgentVersion agent = await projectClient.AgentAdministrationClient.CreateAgentVersionAsync(
+    "workshop-kb-agent", new ProjectsAgentVersionCreationOptions(definition));
 ```
+
+One naming difference: Python's `PromptAgentDefinition` is `DeclarativeAgentDefinition` in .NET. They send the same thing.
 
 `require_approval="never"` is what lets the agent call the tool without stopping to ask. In a workshop that's what you want; in production, think about it.
 
 Those instructions are doing real work. "Say so plainly rather than answering from general knowledge" is the difference between a grounded agent and a confident one.
 
-Now ask it two questions and watch the difference:
+The sample then asks it two questions. Watch the difference:
 
 1. Something clearly answerable from your documents → it should retrieve.
 2. Something clearly outside them ("what's the capital of France?") → a well-instructed agent shouldn't bother retrieving.
@@ -185,11 +211,11 @@ Now ask it two questions and watch the difference:
 
 *(~4 min)*
 
-Look at the answer and find:
+Look at the output and find:
 
-- Whether the retrieve tool was invoked at all.
+- Whether the retrieve tool was invoked at all (`-> agent called ...`).
 - What the agent passed as the query — compare it to what the user actually typed. It will often be different, and better.
-- The references that came back with the answer.
+- The citations in the answer.
 
 **Checkpoint 4** — you can show someone the moment the agent chose to search.
 
@@ -218,8 +244,10 @@ Steps 2, 3 and 4. If you're short on time, skim step 1 and come back to it — b
 | Symptom | Likely cause |
 |---------|--------------|
 | Tool is never called | Instructions too vague, or the question doesn't read as a knowledge question. Be explicit: "use the knowledge base for anything about X". |
-| 401/403 at the MCP endpoint | The project connection isn't right, or the agent's identity lacks data-plane access to the search service. |
-| 404 at the MCP endpoint | Knowledge base name wrong, or the api-version is stale. |
+| 401/403/405 or `tool_user_error` from the tool | Almost always roles: the Foundry project's managed identity needs **Search Index Data Reader** on the search service. Foundry often hides the real error behind a generic one. |
+| 403 creating the connection | Your account needs **Cognitive Services Contributor** on the Foundry resource. |
+| `Connection ... not found` | `PROJECT_ENDPOINT` and `PROJECT_RESOURCE_ID` point at different projects. |
+| 404 at the MCP endpoint | Knowledge base name wrong, or Lab 1 hasn't run against this search service. |
 | Agent answers without citations | It retrieved but ignored the result — tighten the instructions to require citations. |
 | Approval prompts interrupt the run | `require_approval` isn't set to `"never"`. |
 
@@ -227,7 +255,7 @@ Steps 2, 3 and 4. If you're short on time, skim step 1 and come back to it — b
 
 ## Cleanup
 
-Keep the agent — Lab 3 compares against it.
+Keep everything — Lab 3 uses the same connection.
 
 ---
 

@@ -9,11 +9,11 @@ If you get stuck, bring the error — we'll have a few minutes at the start to u
 ## 1. What you need
 
 - An **Azure subscription** you can create resources in (and assign roles in — see step 4; a subscription where you are only a Contributor on a resource group may not let you assign roles).
-- A laptop with **Python 3.10+** or **.NET 8+**.
+- A laptop with **Python 3.10+** or the **.NET 10 SDK**. You only need one.
 - **Azure CLI** installed and signed in.
-- A terminal and an editor. VS Code with the Jupyter extension is the smoothest path for the Python labs.
+- **Git**, a terminal and an editor.
 
-The labs are written in Python because the Microsoft cookbooks are. The .NET SDK calls have the same shape; we'll show the equivalents as we go.
+Every lab is a small runnable sample in both Python and C#. Pick the language you're comfortable in; you won't miss anything.
 
 ---
 
@@ -25,6 +25,8 @@ Create a search service in a **region that supports agentic retrieval**. Check t
 
 - Tier: **Basic or higher** (the free tier won't do what we need).
 - Note the service endpoint: `https://<your-service>.search.windows.net`
+- Under **Settings → Keys**, choose **Role-based access control** or **Both**. The labs sign in with your identity, not a key.
+- Under **Settings → Identity**, turn the **system-assigned managed identity** on.
 
 ### Microsoft Foundry project
 
@@ -32,14 +34,17 @@ Create a Foundry resource and a project inside it, then deploy **two models**:
 
 | Purpose | Model |
 |---------|-------|
-| Chat | a current chat model (e.g. `gpt-4o-mini` or newer) |
+| Chat | a current chat model (e.g. `gpt-5.4-mini`) |
 | Embeddings | `text-embedding-3-large` |
 
 Note the deployment names exactly as you typed them — you'll reference them in code, and they do not have to match the model names.
 
-### Connection from Foundry to Azure AI Search
+### Two values from the project
 
-In your Foundry project, create a **connection** to the Azure AI Search service you just made. Note the connection name. Lab 3 needs it.
+- **Project endpoint**: `https://<your-foundry-resource>.services.ai.azure.com/api/projects/<your-project>`
+- **Project resource ID**: the full Azure resource ID, starting with `/subscriptions/`. In the Azure portal, open the project and copy it from **Properties** (or **JSON View**).
+
+You don't need to create a connection by hand. Lab 2 creates the one the agents use.
 
 ### (Optional, for Lab 1 stretch) Azure Blob Storage
 
@@ -55,9 +60,18 @@ On the **Azure AI Search service**, assign your own user account:
 - **Search Index Data Contributor**
 - **Search Index Data Reader**
 
-On the **Foundry resource**, assign the search service's managed identity (and your own account):
+Also on the **Azure AI Search service**, assign the **Foundry project's managed identity**:
 
-- **Cognitive Services User**
+- **Search Index Data Reader**. The agents in Labs 2 and 3 query the knowledge base as this identity.
+
+On the **Foundry resource**, assign the **search service's managed identity**:
+
+- **Cognitive Services User**. The knowledge base calls your models as this identity.
+
+Also on the **Foundry resource**, assign your own account:
+
+- **Foundry User** (previously *Azure AI User*), to create and run agents
+- **Cognitive Services Contributor**, to create the project connection in Lab 2
 
 Role assignments can take a minute or two to propagate. If you get a 403 right after assigning, wait and retry before you start debugging anything else.
 
@@ -67,133 +81,88 @@ Role assignments can take a minute or two to propagate. If you get a 403 right a
 
 ## 4. Local environment
 
-```bash
-# sign in — DefaultAzureCredential picks this up
-az login
+Clone this repo, sign in, then set up **one** of the two languages.
 
-# python
+```bash
+git clone https://github.com/nhcloud/microsoft-iq-hands-on.git
+cd microsoft-iq-hands-on/Foundry-IQ/src
+az login          # DefaultAzureCredential picks this up
+```
+
+**Python**
+
+```bash
+cd python
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install azure-search-documents --pre
-pip install azure-ai-projects azure-identity python-dotenv
+pip install -r requirements.txt
 ```
 
-> The agentic-retrieval classes live in a **preview** release of `azure-search-documents`, which is why `--pre` is there. Preview APIs move: if a class name in these labs doesn't resolve, check the cookbook notebook for the version you installed — the notebooks at github.com/microsoft/iq-series are the source of truth, these labs are the map.
-
-For .NET:
+**C#**
 
 ```bash
-dotnet new console -n FoundryIqLab
-cd FoundryIqLab
-dotnet add package Azure.Search.Documents --prerelease
-dotnet add package Azure.AI.Projects --prerelease
-dotnet add package Azure.Identity
-dotnet add package DotNetEnv          # so the same .env file works
+cd dotnet
+dotnet build
 ```
 
-> **A word on the C# samples in these labs.** The Microsoft cookbooks are Python. The C# alongside them mirrors the same objects and the same call sequence, in .NET naming conventions — it is the shape you're aiming for, not a transcript of a verified sample. Both SDKs are in preview and the .NET surface can lag or differ. Let IntelliSense correct the details; the structure holds.
+> Package versions are pinned in [`requirements.txt`](../src/python/requirements.txt) and [`FoundryIqLab.csproj`](../src/dotnet/FoundryIqLab.csproj). Agentic retrieval is in preview and names move between releases, so don't upgrade before the workshop.
 
 ---
 
 ## 5. Your `.env` file
 
-Copy the template from the starter folder for your language — [`src/python/.env.example`](../src/python/.env.example) or [`src/dotnet/.env.example`](../src/dotnet/.env.example) — to `.env` in your working folder, then fill it in:
+In the folder for your language, copy `.env.example` to `.env` and fill it in. The template is the same for [Python](../src/python/.env.example) and [C#](../src/dotnet/.env.example).
 
 ```bash
 # Azure AI Search
 SEARCH_ENDPOINT=https://<your-service>.search.windows.net
 
-# Foundry / Azure OpenAI
+# Foundry / Azure OpenAI — the base resource URL, without /openai/v1
 AOAI_ENDPOINT=https://<your-foundry-resource>.openai.azure.com
 GPT_DEPLOYMENT=<your-chat-deployment-name>
-GPT_MODEL=gpt-4o-mini
+GPT_MODEL=gpt-5.4-mini
 EMBEDDING_DEPLOYMENT=text-embedding-3-large
 
-# Foundry project
+# Foundry project — both values must point at the SAME project
 PROJECT_ENDPOINT=<your-foundry-project-endpoint>
-PROJECT_CONNECTION_NAME=<the-search-connection-you-created>
+PROJECT_RESOURCE_ID=/subscriptions/<...>/projects/<your-project>
 
 # Names we'll create during the labs
 INDEX_NAME=workshop-index
 KNOWLEDGE_SOURCE_NAME=workshop-ks
 KNOWLEDGE_BASE_NAME=workshop-kb
+PROJECT_CONNECTION_NAME=workshop-kb-mcp
 ```
+
+Leave the names in the last group as they are. The labs create those resources and cleanup **deletes** them, so never point them at something you want to keep.
 
 `.env` is already in this repo's `.gitignore`. If you work outside the repo, add it to yours before you forget.
 
 ---
 
-## 6. Get the cookbooks
+## 6. Verify you're ready
 
-```bash
-git clone https://github.com/microsoft/iq-series.git
-cd iq-series/Foundry-IQ
-```
-
-Three cookbooks, one per lab:
-
-1. `1-Foundry-IQ-Unlocking-Knowledge-for-Agents/` → Lab 1
-2. `2-Foundry-IQ-Building-the-Data-Pipeline-with-Knowledge-Sources/` → Lab 1 stretch
-3. `3-Foundry-IQ-Querying-the-Multi-Source-AI-Knowledge-Bases/` → Lab 2
-
----
-
-## 7. Verify you're ready
-
-Run this. If it prints your endpoints and a token, you're set.
+This checks your settings and sign-in. It creates nothing.
 
 **Python**
 
-```python
-import os
-from dotenv import load_dotenv
-from azure.identity import DefaultAzureCredential
-
-load_dotenv()
-
-required = ["SEARCH_ENDPOINT", "AOAI_ENDPOINT", "GPT_DEPLOYMENT",
-            "EMBEDDING_DEPLOYMENT", "PROJECT_ENDPOINT"]
-missing = [k for k in required if not os.getenv(k)]
-print("missing:", missing or "none")
-
-cred = DefaultAzureCredential()
-token = cred.get_token("https://search.azure.com/.default")
-print("token acquired, expires:", token.expires_on)
-print("search:", os.getenv("SEARCH_ENDPOINT"))
+```bash
+python setup_check.py
 ```
 
 **C#**
 
-```csharp
-using Azure.Core;
-using Azure.Identity;
-using DotNetEnv;
-
-Env.Load();   // reads .env from the working folder
-
-string[] required = {
-    "SEARCH_ENDPOINT", "AOAI_ENDPOINT", "GPT_DEPLOYMENT",
-    "EMBEDDING_DEPLOYMENT", "PROJECT_ENDPOINT"
-};
-
-var missing = required
-    .Where(k => string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(k)))
-    .ToList();
-Console.WriteLine($"missing: {(missing.Count == 0 ? "none" : string.Join(", ", missing))}");
-
-var credential = new DefaultAzureCredential();
-var token = await credential.GetTokenAsync(
-    new TokenRequestContext(new[] { "https://search.azure.com/.default" }));
-
-Console.WriteLine($"token acquired, expires: {token.ExpiresOn}");
-Console.WriteLine($"search: {Environment.GetEnvironmentVariable("SEARCH_ENDPOINT")}");
+```bash
+dotnet run -- setup
 ```
+
+You're set when the last line says `Ready.`
 
 **Common failures**
 
 | Symptom | Fix |
 |---------|-----|
-| `missing: [...]` | `.env` isn't in the folder you're running from, or `load_dotenv()` didn't find it |
+| `Missing or unfilled in .env: ...` | Those values are empty or still hold the `<placeholder>`. Also check that `.env` is in `src/python` or `src/dotnet`, and that you're running from that folder |
 | Token request fails | Run `az login` again; check you selected the right tenant and subscription |
 | 403 later, in the labs | Role assignments missing or still propagating — recheck step 3 |
 

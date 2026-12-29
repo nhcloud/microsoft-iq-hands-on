@@ -1,6 +1,6 @@
 # Lab 1 — From an index to a grounded answer
 
-**25 minutes** · Cookbook 1: `Foundry-IQ/1-Foundry-IQ-Unlocking-Knowledge-for-Agents`
+**25 minutes** · Python: [`lab1.py`](../src/python/lab1.py) · C#: [`Lab1.cs`](../src/dotnet/Lab1.cs)
 
 ---
 
@@ -25,10 +25,25 @@ documents  →  search index  →  knowledge source  →  knowledge base  →  c
 ## Before you start
 
 - [`00-setup.md`](00-setup.md) complete, `az login` done.
-- `.env` loaded, verification script passing.
-- Cookbook 1 open beside you. Run its cells; these steps are the narration.
+- `.env` filled in, setup check passing.
 
-> Every code block appears in **Python** and **C#**. The cookbooks are Python, so that's the verified path; the C# mirrors the same objects in .NET naming. Both SDKs are preview — if a name doesn't resolve, trust IntelliSense and the cookbook over this file.
+> Every step runs in **Python** or **C#**: same steps, same resource names, so you can even build in one and query from the other. Run Python commands from `Foundry-IQ/src/python` and C# commands from `Foundry-IQ/src/dotnet`. The snippets below are excerpts from [`lab1.py`](../src/python/lab1.py) and [`Lab1.cs`](../src/dotnet/Lab1.cs).
+
+Run the lab now. It does all four steps in one go, and takes a minute or two:
+
+**Python**
+
+```bash
+python lab1.py
+```
+
+**C#**
+
+```bash
+dotnet run -- lab1
+```
+
+Then read through the steps below to see what each part did. It's safe to run again: every step creates or updates.
 
 ---
 
@@ -36,7 +51,7 @@ documents  →  search index  →  knowledge source  →  knowledge base  →  c
 
 *(~6 min)*
 
-Open the cookbook notebook and run the setup and index-creation cells. What it builds:
+See `build_index` / `BuildIndex`. What it builds:
 
 - A text field for the chunk content and a vector field (3072 dimensions for `text-embedding-3-large`).
 - A **vector search profile** using HNSW, with an Azure OpenAI vectorizer pointed at your embedding deployment — so the service embeds your text for you at index and query time.
@@ -77,21 +92,18 @@ index_client.create_or_update_knowledge_source(knowledge_source=knowledge_source
 **C#**
 
 ```csharp
-var credential  = new DefaultAzureCredential();
-var indexClient = new SearchIndexClient(new Uri(searchEndpoint), credential);
-
 var knowledgeSource = new SearchIndexKnowledgeSource(
-    name: knowledgeSourceName,
-    searchIndexParameters: new SearchIndexKnowledgeSourceParameters(indexName)
+    knowledgeSourceName,
+    new SearchIndexKnowledgeSourceParameters(indexName)
     {
         SourceDataFields =
         {
             new SearchIndexFieldReference("id"),
             new SearchIndexFieldReference("page_number"),
-        }
+        },
     })
 {
-    Description = "NASA Earth at Night data"
+    Description = "NASA Earth at Night data",
 };
 
 await indexClient.CreateOrUpdateKnowledgeSourceAsync(knowledgeSource);
@@ -134,20 +146,20 @@ index_client.create_or_update_knowledge_base(knowledge_base)
 **C#**
 
 ```csharp
-var knowledgeBase = new KnowledgeBase(knowledgeBaseName)
+var knowledgeBase = new KnowledgeBase(
+    knowledgeBaseName,
+    [new KnowledgeSourceReference(knowledgeSourceName)])
 {
     Models =
     {
-        new KnowledgeBaseAzureOpenAIModel(
-            new AzureOpenAIVectorizerParameters
-            {
-                ResourceUri     = new Uri(aoaiEndpoint),
-                DeploymentName  = gptDeployment,
-                ModelName       = gptModel,
-            })
+        new KnowledgeBaseAzureOpenAIModel(new AzureOpenAIVectorizerParameters
+        {
+            ResourceUri = new Uri(aoaiEndpoint),
+            DeploymentName = gptDeployment,
+            ModelName = gptModel,
+        }),
     },
-    KnowledgeSources = { new KnowledgeSourceReference(knowledgeSourceName) },
-    OutputMode         = KnowledgeRetrievalOutputMode.AnswerSynthesis,
+    OutputMode = KnowledgeRetrievalOutputMode.AnswerSynthesis,
     AnswerInstructions = "Provide a concise, informative answer grounded in the retrieved documents.",
 };
 
@@ -178,7 +190,7 @@ retrieval_client = KnowledgeBaseRetrievalClient(
 )
 
 result = retrieval_client.retrieve(
-    retrieval_request=KnowledgeBaseRetrievalRequest(
+    KnowledgeBaseRetrievalRequest(
         messages=[
             KnowledgeBaseMessage(
                 role="user",
@@ -202,39 +214,48 @@ result = retrieval_client.retrieve(
 
 ```csharp
 var retrievalClient = new KnowledgeBaseRetrievalClient(
-    endpoint: new Uri(searchEndpoint),
-    knowledgeBaseName: knowledgeBaseName,
-    credential: credential);
+    new Uri(searchEndpoint), knowledgeBaseName, credential);
 
 var request = new KnowledgeBaseRetrievalRequest
 {
     Messages =
     {
-        new KnowledgeBaseMessage("user")
-        {
-            Content = { new KnowledgeBaseMessageTextContent(query) }
-        }
+        new KnowledgeBaseMessage([new KnowledgeBaseMessageTextContent(question)]) { Role = "user" },
     },
     KnowledgeSourceParams =
     {
         new SearchIndexKnowledgeSourceParams(knowledgeSourceName)
         {
-            IncludeReferences          = true,
+            IncludeReferences = true,
             IncludeReferenceSourceData = true,
-        }
+        },
     },
-    IncludeActivity          = true,
+    IncludeActivity = true,
     RetrievalReasoningEffort = new KnowledgeRetrievalLowReasoningEffort(),
 };
 
-var result = await retrievalClient.RetrieveAsync(request);
+KnowledgeBaseRetrievalResponse result = await retrievalClient.RetrieveAsync(request);
 ```
 
-Try a question with two parts in it, so you can watch the planner split it:
+The default question has two parts in it, so you can watch the planner split it:
 
 > "Why is the Nile visible from space at night, and how does that compare to the Sahara?"
 
-Now print three things, separately:
+Ask your own by passing it as an argument:
+
+**Python**
+
+```bash
+python lab1.py "How do scientists use night lights to study cities?"
+```
+
+**C#**
+
+```bash
+dotnet run -- lab1 "How do scientists use night lights to study cities?"
+```
+
+The sample prints three things, separately:
 
 1. **The answer** — the synthesized text.
 2. **The references** — what it cited, including the source data fields you declared in step 2.
@@ -258,7 +279,7 @@ Pick whichever interests you — no need to do all three.
 
 **Change the answer instructions.** Rewrite `answer_instructions` ("answer in bullet points", "always state what you could not find", "answer as if for a non-technical reader"), update the knowledge base, and re-run the same question. This is the cheapest control surface in the whole system and most people never touch it.
 
-**Add a second source** *(Cookbook 2)*. Create an `AzureBlobKnowledgeSource` over a container of PDFs:
+**Add a second source.** Create an `AzureBlobKnowledgeSource` over a container of PDFs:
 
 **Python**
 
@@ -277,12 +298,10 @@ blob_source = AzureBlobKnowledgeSource(
 
 ```csharp
 var blobSource = new AzureBlobKnowledgeSource(
-    name: blobKnowledgeSourceName,
-    azureBlobParameters: new AzureBlobKnowledgeSourceParameters(
-        connectionString: blobConnectionString,
-        containerName: blobContainerName))
+    blobKnowledgeSourceName,
+    new AzureBlobKnowledgeSourceParameters(blobConnectionString, blobContainerName))
 {
-    Description = "Product manuals and documentation in Blob Storage"
+    Description = "Product manuals and documentation in Blob Storage",
 };
 
 await indexClient.CreateOrUpdateKnowledgeSourceAsync(blobSource);
@@ -302,7 +321,7 @@ Foundry IQ runs the whole ingestion pipeline for you here — discovery, chunkin
 | Knowledge base creation fails | Semantic configuration missing from the index, or the model deployment name in `.env` doesn't match what's deployed. |
 | Answer comes back empty or "I don't know" | Index has no documents, or the question is outside the corpus. Check the document count first. |
 | Vectorizer errors at query time | The Azure OpenAI vectorizer can't reach your embedding deployment — check the deployment name and the Cognitive Services User role. |
-| `ImportError` on a class name | Preview SDK drift. Check the class name in the cookbook notebook for your installed version. |
+| `ImportError`, or a C# type that doesn't resolve | You're not on the pinned preview packages. Reinstall from `requirements.txt`, or restore the versions in `FoundryIqLab.csproj`. |
 
 ---
 

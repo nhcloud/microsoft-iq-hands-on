@@ -31,14 +31,14 @@ You build a knowledge base over your own documents, publish it as an MCP endpoin
 | **Lab 2** — publish over MCP, agent calls it as a tool | [Foundry-IQ/labs/lab-2-agent-mcp-tool.md](Foundry-IQ/labs/lab-2-agent-mcp-tool.md) |
 | **Lab 3** — a Foundry agent that owns its knowledge | [Foundry-IQ/labs/lab-3-foundry-agent.md](Foundry-IQ/labs/lab-3-foundry-agent.md) |
 | **Slides** | [Foundry-IQ/slides/](Foundry-IQ/slides/) |
-| **Starter code** | [Foundry-IQ/src/](Foundry-IQ/src/) — Python and C# |
+| **Samples** | [Foundry-IQ/src/](Foundry-IQ/src/) — every lab, runnable in Python and C# |
 
 ---
 
 ## What you need
 
 - An Azure subscription you can create resources in — and assign roles in.
-- A laptop with Python 3.10+ or .NET 8+.
+- A laptop with Python 3.10+ or the .NET 10 SDK.
 - About 40 minutes of setup **before** the session. Full instructions in the pre-work above.
 
 All code uses `DefaultAzureCredential`. No API keys appear anywhere in this repo, and none should.
@@ -55,8 +55,8 @@ microsoft-iq-hands-on/
     ├── labs/               ← the lab guides attendees follow
     ├── slides/             ← the deck
     └── src/
-        ├── python/         ← Python starter: .env.example, requirements
-        └── dotnet/         ← C# starter: .env.example, project notes
+        ├── python/         ← the labs in Python
+        └── dotnet/         ← the same labs in C#
 ```
 
 Each workshop folder follows the same shape. When Web IQ, Work IQ and Fabric IQ land, they'll look identical.
@@ -65,13 +65,9 @@ Each workshop folder follows the same shape. When Web IQ, Work IQ and Fabric IQ 
 
 ## Source material
 
-The labs are built on the Microsoft IQ series cookbooks. Clone them alongside this repo — they are the source of truth for API shapes, which move while these SDKs are in preview:
+The samples are simplified from the [Microsoft IQ series cookbooks](https://github.com/microsoft/iq-series) (MIT licensed), which are Python notebooks, and ported to C#. You don't need the cookbooks to run the labs, but they go further:
 
-```bash
-git clone https://github.com/microsoft/iq-series.git
-```
-
-| Cookbook | Used by |
+| Cookbook | Related lab |
 |----------|---------|
 | `Foundry-IQ/1-Foundry-IQ-Unlocking-Knowledge-for-Agents` | Lab 1, Lab 3 |
 | `Foundry-IQ/2-Foundry-IQ-Building-the-Data-Pipeline-with-Knowledge-Sources` | Lab 1 stretch |
@@ -86,7 +82,7 @@ Also useful: [Get started with Foundry IQ](https://learn.microsoft.com/en-us/tra
 The materials are written to be delivered by someone other than me. The run of show has timings, checkpoints and the three failure modes that eat the most time. If you run it, two asks:
 
 1. Send the pre-work a week out. Setup during the session is what kills the schedule.
-2. Dry-run the C# path if you expect .NET attendees — the cookbooks are Python, and the C# in the labs mirrors them rather than being transcribed from a verified sample.
+2. Dry-run every lab first, in both languages if you expect a mixed room. The packages are pinned, but the services are in preview.
 
 ---
 

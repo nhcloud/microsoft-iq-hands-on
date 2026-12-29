@@ -1,28 +1,25 @@
-# C# starter
+# C# samples
+
+One console app, one file per lab. Needs the .NET 10 SDK.
 
 ```bash
-dotnet new console -n FoundryIqLab
-cd FoundryIqLab
-
-dotnet add package Azure.Search.Documents --prerelease
-dotnet add package Azure.AI.Projects --prerelease
-dotnet add package Azure.Identity
-dotnet add package DotNetEnv          # so the same .env file works
-
-cp ../.env.example .env               # then fill it in
+cp .env.example .env               # then fill it in
 az login
+dotnet run -- setup                # creates nothing
 ```
 
-Verify your setup with the C# snippet in [`../../labs/00-setup.md`](../../labs/00-setup.md) before the session.
+| Command | What it does |
+|---------|--------------|
+| `dotnet run -- lab1 ["question"]` | Index → knowledge source → knowledge base → cited answer |
+| `dotnet run -- lab2 effort` | Compare minimal, low and medium reasoning effort |
+| `dotnet run -- lab2` | Publish over MCP, let an agent decide when to call it |
+| `dotnet run -- lab3 create` | Create the Foundry agent (or a new version of it) |
+| `dotnet run -- lab3 ask ["question"]` | Call the agent and read what it did |
+| `dotnet run -- cleanup` | Delete everything the labs created |
 
-## A caveat worth reading
+Run them from this folder, in order, with the guides in [`../../labs/`](../../labs/). The Python
+version in [`../python/`](../python/) does the same things under the same names.
 
-The Microsoft cookbooks are Python. The C# in the lab guides mirrors the same objects and the
-same call sequence in .NET naming conventions — it is the shape you are aiming for, not a
-transcript of a verified sample. Both SDKs are in preview and the .NET surface can lag or differ.
+Ported from the Python [microsoft/iq-series](https://github.com/microsoft/iq-series) cookbooks.
 
-Let IntelliSense correct the details. The structure holds; the names may not.
-
-If you get a working C# path end to end, a PR adding it here would help the next person.
-
-**Never commit `.env`.**
+**Never commit `.env`.** It is gitignored at the repo root; keep it that way.

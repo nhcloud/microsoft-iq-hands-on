@@ -47,13 +47,13 @@ The three divider slides carry each lab's objective, time box and "done when" li
 
 **Keep the time boxes.** Each lab has a *Minimum path* section — that's what everyone must finish. The *Stretch* section absorbs the fast people so you aren't pacing to the quickest table.
 
-**Pair up where you can.** Mixed Python/.NET tables work fine; the concepts are identical and the SDK calls are near-identical in shape. Every code block in the labs is given in both languages.
+**Pair up where you can.** Mixed Python/.NET tables work fine. Every lab is a runnable sample in both languages, with the same steps and the same resource names.
 
-**Dry-run the C# path before the session.** The Microsoft cookbooks are Python-only. The C# in the labs mirrors the same objects in .NET naming, but it isn't transcribed from a verified sample, and both SDKs are in preview. If you expect .NET people in the room, run Lab 1 in C# yourself first and correct anything that's drifted.
+**Dry-run both languages before the session.** Run every lab and the cleanup in Python and in C# against the subscription you'll demo from. Package versions are pinned, but the services behind them are in preview and can change.
 
 **Watch for these three stalls** (they account for most lost time):
 1. Missing RBAC role assignments — role propagation can take a minute or two after assignment.
-2. The Foundry project connection to Azure AI Search not being created, or named differently than the notebook expects.
+2. The Foundry project's managed identity missing **Search Index Data Reader** on the search service. Lab 1 works, then the agents in Labs 2 and 3 fail with a vague tool error.
 3. Region mismatch — the search service must be in a region that supports agentic retrieval.
 
 **Call the checkpoints out loud.** Every lab has numbered checkpoints. Ask for thumbs at each one before moving on; it's faster than discovering at minute 20 that a third of the room is stuck at step 2.
@@ -75,8 +75,8 @@ Foundry-IQ/
 ├── slides/
 │   └── FoundryIQ-Workshop.pptx
 └── src/
-    ├── python/                            ← .env.example, requirements.txt
-    └── dotnet/                            ← .env.example, project notes
+    ├── python/                            ← lab1.py, lab2.py, lab3.py, cleanup.py
+    └── dotnet/                            ← the same labs as one C# console app
 ```
 
 | File | What it is | Who gets it |
@@ -87,6 +87,6 @@ Foundry-IQ/
 | [`labs/lab-2-agent-mcp-tool.md`](labs/lab-2-agent-mcp-tool.md) | Lab 2 — publish over MCP, agent calls it as a tool | Attendees, on the day |
 | [`labs/lab-3-foundry-agent.md`](labs/lab-3-foundry-agent.md) | Lab 3 — Foundry agent, called from code, read the run | Attendees, on the day |
 | [`slides/FoundryIQ-Workshop.pptx`](slides/FoundryIQ-Workshop.pptx) | The deck, ordered to the run of show above | You |
-| [`src/`](src/) | Starter `.env` templates and package lists, Python and C# | Attendees, with the pre-work |
+| [`src/`](src/) | Runnable samples for all three labs, Python and C# | Attendees, with the pre-work |
 
-Source material: the three Foundry IQ cookbooks at [github.com/microsoft/iq-series](https://github.com/microsoft/iq-series). Clone them alongside this repo — while these SDKs are in preview, the notebooks are the source of truth for API shapes and the labs are the map.
+Source material: the three Foundry IQ cookbooks at [github.com/microsoft/iq-series](https://github.com/microsoft/iq-series). The samples in [`src/`](src/) are simplified from them and ported to C#, so attendees don't need to clone the cookbooks. They're worth reading afterwards for blob and web sources.
