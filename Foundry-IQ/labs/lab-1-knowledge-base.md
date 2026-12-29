@@ -25,7 +25,9 @@ documents  →  search index  →  knowledge source  →  knowledge base  →  c
 ## Before you start
 
 - [`00-setup.md`](00-setup.md) complete, `az login` done.
-- `.env` filled in, setup check passing.
+- `.env` filled in, setup check prints `Ready.`
+- Permissions granted **and checked** ([setup step 5](00-setup.md#5-grant-permissions)). The setup check doesn't cover them. This lab uses rows 1, 2, 3 and 5.
+- Terminal open in your language folder. Python: virtual environment activated.
 
 > Every step runs in **Python** or **C#**: same steps, same resource names, so you can even build in one and query from the other. Run Python commands from `Foundry-IQ/src/python` and C# commands from `Foundry-IQ/src/dotnet`. The snippets below are excerpts from [`lab1.py`](../src/python/lab1.py) and [`Lab1.cs`](../src/dotnet/Lab1.cs).
 
@@ -61,7 +63,7 @@ Then it uploads the sample documents (the NASA *Earth at Night* set).
 
 > **Using your own documents instead?** You can, but do it in the stretch section at the end. Getting a known-good corpus working first means that when something breaks in step 3, you know it isn't your data.
 
-**Checkpoint 1** — in the Azure portal, your index exists and shows a document count greater than zero.
+**Checkpoint 1** — in the Azure portal, open your search service → **Search management → Indexes**. `workshop-index` is there with a document count greater than zero. The count can lag by a minute.
 
 ---
 
@@ -279,35 +281,130 @@ Pick whichever interests you — no need to do all three.
 
 **Change the answer instructions.** Rewrite `answer_instructions` ("answer in bullet points", "always state what you could not find", "answer as if for a non-technical reader"), update the knowledge base, and re-run the same question. This is the cheapest control surface in the whole system and most people never touch it.
 
-**Add a second source.** Create an `AzureBlobKnowledgeSource` over a container of PDFs:
+**Add a second source.** Point a new knowledge source at a storage container of PDFs. Foundry IQ builds the ingestion for you: discovery, chunking, embedding and indexing. The search service reads the container with its managed identity, so there's still no key.
 
-**Python**
+*1. Create the storage and grant access.* Use the terminal from setup, or set the variables again ([steps 2 and 4c](00-setup.md#2-sign-in-and-choose-names)). First choose a globally unique name of 3–24 lowercase letters and digits. PowerShell: `$STORAGE = "stiq<initials-and-digits>"`. Bash: `STORAGE="stiq<initials-and-digits>"`. Then:
 
-```python
-blob_source = AzureBlobKnowledgeSource(
-    name=BLOB_KNOWLEDGE_SOURCE_NAME,
-    description="Product manuals and documentation in Blob Storage",
-    azure_blob_parameters=AzureBlobKnowledgeSourceParameters(
-        connection_string=BLOB_CONNECTION_STRING,
-        container_name=BLOB_CONTAINER_NAME,
-    ),
-)
+```bash
+az storage account create --name $STORAGE --resource-group $RG --location $LOCATION --sku Standard_LRS --allow-blob-public-access false
+az storage account show --name $STORAGE --resource-group $RG --query id -o tsv
 ```
 
-**C#**
+The second command prints the storage account's resource ID. Save it as `STORAGE_ID` (PowerShell: `$STORAGE_ID = "<id>"`, Bash: `STORAGE_ID="<id>"`), then let yourself upload and let the search service's identity read:
+
+```bash
+az role assignment create --assignee-object-id $ME --assignee-principal-type User --role "Storage Blob Data Contributor" --scope $STORAGE_ID
+az role assignment create --assignee-object-id $SEARCH_MI --assignee-principal-type ServicePrincipal --role "Storage Blob Data Reader" --scope $STORAGE_ID
+```
+
+*2. Upload a few PDFs.* Wait a few minutes for the roles, then:
+
+```bash
+az storage container create --account-name $STORAGE --name docs --auth-mode login
+az storage blob upload-batch --account-name $STORAGE --destination docs --source "<folder-with-pdfs>" --pattern "*.pdf" --auth-mode login
+```
+
+*3. Fill in `.env`.* The connection string holds the resource ID, not a key:
+
+```bash
+BLOB_CONNECTION_STRING=ResourceId=<your-storage-account-resource-id>;
+BLOB_CONTAINER_NAME=docs
+```
+
+*4. Create the knowledge source.*
+
+**Python** — in `lab1.py`, add this function above `main`:
+
+```python
+def build_blob_source():
+    import os
+
+    from azure.search.documents.indexes.models import (
+        AzureBlobKnowledgeSource,
+        AzureBlobKnowledgeSourceParameters,
+    )
+    from azure.search.documents.knowledgebases.models import (
+        KnowledgeSourceAzureOpenAIVectorizer,
+        KnowledgeSourceIngestionParameters,
+    )
+
+    return AzureBlobKnowledgeSource(
+        name=os.environ["BLOB_KNOWLEDGE_SOURCE_NAME"],
+        description="Product manuals and documentation in Blob Storage",
+        azure_blob_parameters=AzureBlobKnowledgeSourceParameters(
+            connection_string=os.environ["BLOB_CONNECTION_STRING"],
+            container_name=os.environ["BLOB_CONTAINER_NAME"],
+            ingestion_parameters=KnowledgeSourceIngestionParameters(
+                embedding_model=KnowledgeSourceAzureOpenAIVectorizer(
+                    azure_open_ai_parameters=AzureOpenAIVectorizerParameters(
+                        resource_url=AOAI_ENDPOINT,
+                        deployment_name=EMBEDDING_DEPLOYMENT,
+                        model_name="text-embedding-3-large",
+                    )
+                )
+            ),
+        ),
+    )
+```
+
+In `main`, add this line just before `print(f"3. Knowledge base ...`:
+
+```python
+    index_client.create_or_update_knowledge_source(build_blob_source())
+```
+
+In `build_knowledge_base`, list both sources:
+
+```python
+        knowledge_sources=[
+            KnowledgeSourceReference(name=KNOWLEDGE_SOURCE_NAME),
+            KnowledgeSourceReference(name="workshop-blob-ks"),
+        ],
+```
+
+**C#** — in `Lab1.cs`, add this method to the `Lab1` class:
 
 ```csharp
-var blobSource = new AzureBlobKnowledgeSource(
-    blobKnowledgeSourceName,
-    new AzureBlobKnowledgeSourceParameters(blobConnectionString, blobContainerName))
+static AzureBlobKnowledgeSource BuildBlobSource() => new(
+    Environment.GetEnvironmentVariable("BLOB_KNOWLEDGE_SOURCE_NAME")!,
+    new AzureBlobKnowledgeSourceParameters(
+        Environment.GetEnvironmentVariable("BLOB_CONNECTION_STRING")!,
+        Environment.GetEnvironmentVariable("BLOB_CONTAINER_NAME")!)
+    {
+        IngestionParameters = new KnowledgeSourceIngestionParameters
+        {
+            EmbeddingModel = new KnowledgeSourceAzureOpenAIVectorizer
+            {
+                AzureOpenAIParameters = new AzureOpenAIVectorizerParameters
+                {
+                    ResourceUri = new Uri(Settings.AoaiEndpoint),
+                    DeploymentName = Settings.EmbeddingDeployment,
+                    ModelName = "text-embedding-3-large",
+                },
+            },
+        },
+    })
 {
     Description = "Product manuals and documentation in Blob Storage",
 };
-
-await indexClient.CreateOrUpdateKnowledgeSourceAsync(blobSource);
 ```
 
-Foundry IQ runs the whole ingestion pipeline for you here — discovery, chunking, embedding, indexing. Add it to the knowledge base's `knowledge_sources` and ask a question that spans both. Watch the activity log choose which source to search.
+In `RunAsync`, add this line just before `Console.WriteLine($"3. Knowledge base ...`:
+
+```csharp
+        await indexClient.CreateOrUpdateKnowledgeSourceAsync(BuildBlobSource());
+```
+
+In `BuildKnowledgeBase`, list both sources:
+
+```csharp
+        [
+            new KnowledgeSourceReference(Settings.KnowledgeSourceName),
+            new KnowledgeSourceReference("workshop-blob-ks"),
+        ])
+```
+
+*5. Run Lab 1 again*, and wait for ingestion to finish. It runs in the background: in the Azure portal, open the search service → **Indexers** and wait for the new one to show success. Then ask a question your PDFs answer, and watch the activity log choose which source to search.
 
 **Try your own documents.** Swap the sample corpus for something from your own work. Ask it a question you already know the answer to, and see whether the citations point where you'd expect.
 
@@ -317,10 +414,14 @@ Foundry IQ runs the whole ingestion pipeline for you here — discovery, chunkin
 
 | Symptom | Likely cause |
 |---------|--------------|
-| 403 on any call | Role assignments missing or still propagating. Recheck [`00-setup.md`](00-setup.md) step 3, wait a minute, retry. |
+| 403 at `1. Index` before any upload | Your account needs **Search Service Contributor** on the search service ([setup step 5](00-setup.md#5-grant-permissions), row 1). |
+| 403 while uploading documents | Your account needs **Search Index Data Contributor** (row 2). Being Owner doesn't cover it. |
+| 403 at `4. Asking` | Your account needs **Search Index Data Reader** (row 3). |
+| 401 or 403 that mentions the model or Azure OpenAI | The **search service's** managed identity is off, or lacks **Cognitive Services User** on the Foundry resource ([setup step 4a](00-setup.md#4a-the-search-services-identity) and row 5). |
+| 403 although every role is there | Just assigned? Wait up to ten minutes. Otherwise check that the search service allows role-based access ([setup step 3b](00-setup.md#3b-azure-ai-search-service)). |
 | Knowledge base creation fails | Semantic configuration missing from the index, or the model deployment name in `.env` doesn't match what's deployed. |
 | Answer comes back empty or "I don't know" | Index has no documents, or the question is outside the corpus. Check the document count first. |
-| Vectorizer errors at query time | The Azure OpenAI vectorizer can't reach your embedding deployment — check the deployment name and the Cognitive Services User role. |
+| Vectorizer errors at query time | The Azure OpenAI vectorizer can't reach your embedding deployment — check the deployment name, then the search service's identity and its Cognitive Services User role (row 5). |
 | `ImportError`, or a C# type that doesn't resolve | You're not on the pinned preview packages. Reinstall from `requirements.txt`, or restore the versions in `FoundryIqLab.csproj`. |
 
 ---

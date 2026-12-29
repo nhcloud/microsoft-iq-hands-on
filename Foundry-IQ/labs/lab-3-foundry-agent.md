@@ -24,6 +24,7 @@ your code  ──▶  Foundry agent (knowledge attached)  ──▶  retrieval h
 
 - [Lab 1](lab-1-knowledge-base.md) and [Lab 2](lab-2-agent-mcp-tool.md) complete.
 - Lab 2's connection still in place. This agent reuses it.
+- No new identities or permissions. This lab uses the same ones as Lab 2.
 
 > Every step runs in **Python** or **C#**: same steps, same resource names, so you can even build in one and query from the other. Run Python commands from `Foundry-IQ/src/python` and C# commands from `Foundry-IQ/src/dotnet`. The snippets below are excerpts from [`lab3.py`](../src/python/lab3.py) and [`Lab3.cs`](../src/dotnet/Lab3.cs).
 
@@ -35,9 +36,7 @@ your code  ──▶  Foundry agent (knowledge attached)  ──▶  retrieval h
 
 *(~6 min)*
 
-You can do this in the Foundry portal or from code — do it in the portal if you want to see the shape of the thing, from code if you want it reproducible.
-
-Give the agent:
+You'll create it from code, so it's reproducible, then look at it in the portal. The code gives the agent:
 
 - A **model** deployment.
 - **Instructions** — same discipline as Lab 2: ground your answers, cite what you used, admit what you don't have.
@@ -57,7 +56,7 @@ dotnet run -- lab3 create
 
 From code it's the same create-version call you made in Lab 2. The difference isn't the API surface — it's that this agent now exists as a durable, versioned thing in your project that other people and other apps can call, rather than an object that lives in your script.
 
-**Checkpoint 1** — the agent appears in your Foundry project and has knowledge attached.
+**Checkpoint 1** — sign in to [ai.azure.com](https://ai.azure.com), pick your project, and open its list of agents. `workshop-foundry-agent` is there, with the knowledge base's MCP tool attached.
 
 ---
 
@@ -65,7 +64,7 @@ From code it's the same create-version call you made in Lab 2. The difference is
 
 *(~3 min)*
 
-Before writing any code, ask it a question in the Foundry playground. You get the answer, the citations, and a view of the tool calls for free.
+Before writing any code, open `workshop-foundry-agent` in the Foundry portal and ask it a question in the playground: *Why is the Nile visible from space at night?* You get the answer, the citations, and a view of the tool calls for free.
 
 This is the fastest feedback loop you have for tuning instructions. Change a line, ask again, see what moves. Do that tuning here, not in code.
 
@@ -193,7 +192,7 @@ Steps 1, 3 and 4. The playground (step 2) is optional if you're behind, but it's
 
 **Make it choose.** Add a second knowledge source to the knowledge base (if you did Lab 1's blob stretch, you already have one). Ask questions that should hit each, and verify from the activity log that irrelevant sources weren't searched.
 
-**Swap the effort.** Set retrieval to minimal on the knowledge base and re-run. Your agent already plans queries — does the answer get worse, or just cheaper?
+**Swap the effort.** Set retrieval to minimal on the knowledge base ([Lab 2's stretch](lab-2-agent-mcp-tool.md#stretch) shows how) and re-run. Your agent already plans queries — does the answer get worse, or just cheaper?
 
 ---
 
@@ -202,7 +201,7 @@ Steps 1, 3 and 4. The playground (step 2) is optional if you're behind, but it's
 | Symptom | Likely cause |
 |---------|--------------|
 | Agent runs but never retrieves | Knowledge not actually attached, or instructions don't direct it to use the knowledge base. |
-| 401/403/405 or `tool_user_error` in the run | The Foundry project's managed identity needs **Search Index Data Reader** on the search service. |
+| 401/403/405 or `tool_user_error` in the run | The Foundry **project's** managed identity needs **Search Index Data Reader** on the search service ([setup step 5](00-setup.md#5-grant-permissions), row 4). |
 | Works in the playground, fails from code | You're authenticating as yourself in the playground. Check `DefaultAzureCredential` is picking up the right identity in your script. |
 | Run completes with an empty answer | Retrieval returned nothing — check the knowledge base directly with the Lab 1 client to isolate which half is broken. |
 | No `threads` or `runs` on the client | Those belong to the previous agents API. Use conversations and responses, as above. |
@@ -244,10 +243,20 @@ dotnet run -- cleanup
 
 It deletes both agents, the connection, the knowledge base, the knowledge source and the index, in that order: dependents first. It deletes whatever the names in `.env` point to, and it's safe to run twice.
 
-Then, in the portal:
+Then, if it applies:
 
-- If you did the Lab 1 blob stretch, delete the blob knowledge source and the storage container.
-- If you spun up the search service and Foundry project just for this workshop, delete the whole resource group — it's the only way to be sure.
+- If you did the Lab 1 blob stretch, delete the `workshop-blob-ks` knowledge source and the storage account.
+
+**Created everything just for this workshop?** Delete the whole resource group; it's the only way to be sure. This **permanently deletes everything in it**, so list the contents first:
+
+```bash
+az resource list --resource-group rg-foundry-iq-workshop --query "[].{name:name, type:type}" -o table
+az group delete --name rg-foundry-iq-workshop
+```
+
+A deleted Foundry resource keeps its name reserved for a while. To reuse the name, purge it: `az cognitiveservices account purge --name <foundry> --resource-group rg-foundry-iq-workshop --location <region>`.
+
+**Used resources you already had?** Don't delete the group. Remove only the role assignments you added in [setup step 5](00-setup.md#5-grant-permissions): in the portal, open each resource → **Access control (IAM) → Role assignments**, select them, and choose **Delete**. At least remove row 4, which lets every agent in the project that uses its identity read every index on that search service.
 
 Keeping it? Fine — but set a calendar reminder. A forgotten search service is a quiet monthly bill.
 

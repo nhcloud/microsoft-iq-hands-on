@@ -52,7 +52,7 @@ The three divider slides carry each lab's objective, time box and "done when" li
 **Dry-run both languages before the session.** Run every lab and the cleanup in Python and in C# against the subscription you'll demo from. Package versions are pinned, but the services behind them are in preview and can change.
 
 **Watch for these three stalls** (they account for most lost time):
-1. Missing RBAC role assignments — role propagation can take a minute or two after assignment.
+1. Missing RBAC role assignments — setup step 5 has all eight, with a command to check them. They can take up to ten minutes to take effect. `Ready.` from the setup check doesn't cover roles.
 2. The Foundry project's managed identity missing **Search Index Data Reader** on the search service. Lab 1 works, then the agents in Labs 2 and 3 fail with a vague tool error.
 3. Region mismatch — the search service must be in a region that supports agentic retrieval.
 
