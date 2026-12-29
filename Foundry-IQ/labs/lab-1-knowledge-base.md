@@ -406,7 +406,7 @@ In `BuildKnowledgeBase`, list both sources:
 
 *5. Run Lab 1 again*, and wait for ingestion to finish. It runs in the background: in the Azure portal, open the search service → **Indexers** and wait for the new one to show success. Then ask a question your PDFs answer, and watch the activity log choose which source to search.
 
-**Try your own documents.** Swap the sample corpus for something from your own work. Ask it a question you already know the answer to, and see whether the citations point where you'd expect.
+**Try your own documents.** Swap the sample corpus for something from your own work. Ask it a question you already know the answer to, and see whether the citations point where you'd expect. Before Labs 2 and 3, update the agent instructions in `lab2.py` / `Lab2.cs` to describe your documents.
 
 ---
 

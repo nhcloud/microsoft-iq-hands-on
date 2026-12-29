@@ -132,7 +132,7 @@ var mcpEndpoint =
 
 The tool it exposes is `knowledge_base_retrieve`. Any MCP-capable client can call it — which includes agent frameworks you haven't written yet, and desktop MCP clients. That portability is the whole argument for this path.
 
-The agent also needs a way to sign in to that endpoint. The sample creates a **project connection** of type `RemoteTool`, which tells Foundry to call the endpoint as the project's managed identity. There is no key to store. It's one REST call; see `create_connection` in [`lab2.py`](../src/python/lab2.py#L90) or `CreateConnectionAsync` in [`Lab2.cs`](../src/dotnet/Lab2.cs#L85). You don't need to create anything in the portal.
+The agent also needs a way to sign in to that endpoint. The sample creates a **project connection** of type `RemoteTool`, which tells Foundry to call the endpoint as the project's managed identity. There is no key to store. It's one REST call; see `create_connection` in [`lab2.py`](../src/python/lab2.py#L93) or `CreateConnectionAsync` in [`Lab2.cs`](../src/dotnet/Lab2.cs#L88). You don't need to create anything in the portal.
 
 The connection says *who* calls the endpoint. What lets that identity in is the **Search Index Data Reader** role you gave it in setup (row 4).
 
@@ -162,9 +162,12 @@ agent = project_client.agents.create_version(
     definition=PromptAgentDefinition(
         model=GPT_DEPLOYMENT,
         instructions=(
-            "You answer questions about the documents in your knowledge base. "
-            "Always cite what you used. If the knowledge base has nothing relevant, "
-            "say so plainly rather than answering from general knowledge."
+            "You answer questions about NASA's book Earth at Night, which is in your knowledge base. "
+            "It covers what Earth looks like from space at night, and why. "
+            "For any question about that, always search the knowledge base before you answer, "
+            "and cite what you used. Never say it has nothing relevant unless you have searched. "
+            "If a question is not about Earth at night, don't search and don't answer it: "
+            "say it is outside your knowledge base."
         ),
         tools=[mcp_kb_tool],
     ),
@@ -187,9 +190,12 @@ knowledgeTool.ProjectConnectionId = projectConnectionName;
 var definition = new DeclarativeAgentDefinition(gptDeployment)
 {
     Instructions =
-        "You answer questions about the documents in your knowledge base. " +
-        "Always cite what you used. If the knowledge base has nothing relevant, " +
-        "say so plainly rather than answering from general knowledge.",
+        "You answer questions about NASA's book Earth at Night, which is in your knowledge base. " +
+        "It covers what Earth looks like from space at night, and why. " +
+        "For any question about that, always search the knowledge base before you answer, " +
+        "and cite what you used. Never say it has nothing relevant unless you have searched. " +
+        "If a question is not about Earth at night, don't search and don't answer it: " +
+        "say it is outside your knowledge base.",
     Tools = { knowledgeTool },
 };
 
@@ -201,7 +207,7 @@ One naming difference: Python's `PromptAgentDefinition` is `DeclarativeAgentDefi
 
 `require_approval="never"` is what lets the agent call the tool without stopping to ask. In a workshop that's what you want; in production, think about it.
 
-Those instructions are doing real work. "Say so plainly rather than answering from general knowledge" is the difference between a grounded agent and a confident one.
+Those instructions are doing real work. They tell the agent **what its knowledge base covers**, because it can't see that for itself. Without that, it sometimes skips the search and still claims to have found nothing. And "don't search and don't answer it" for anything else is the difference between a grounded agent and a confident one.
 
 The sample then asks it two questions. Watch the difference:
 
@@ -248,7 +254,7 @@ Steps 2, 3 and 4. If you're short on time, skim step 1 and come back to it — b
 
 | Symptom | Likely cause |
 |---------|--------------|
-| Tool is never called | Instructions too vague, or the question doesn't read as a knowledge question. Be explicit: "use the knowledge base for anything about X". |
+| Tool is never called, or the agent says it found nothing without searching | Instructions too vague: say what the knowledge base covers and when to search it. Changed the documents? Change the instructions to match, then run the lab again. Even good instructions don't guarantee a search, so check for `-> agent called`. |
 | 401/403/405 or `tool_user_error` from the tool | Almost always roles: the Foundry **project's** managed identity needs **Search Index Data Reader** on the search service ([setup step 5](00-setup.md#5-grant-permissions), row 4). Check it wasn't given to the parent Foundry resource's identity instead. Foundry often hides the real error behind a generic one. |
 | 403 creating the connection | Your account needs **Foundry Project Manager** on the Foundry resource (row 7). |
 | 401 or 403 creating or calling the agent | Your account and the project's identity both need **Foundry User** on the Foundry resource (rows 6 and 8). |

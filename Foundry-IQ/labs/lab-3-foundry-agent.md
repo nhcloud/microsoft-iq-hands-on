@@ -200,7 +200,7 @@ Steps 1, 3 and 4. The playground (step 2) is optional if you're behind, but it's
 
 | Symptom | Likely cause |
 |---------|--------------|
-| Agent runs but never retrieves | Knowledge not actually attached, or instructions don't direct it to use the knowledge base. |
+| Agent runs but never retrieves, or says it found nothing with no `mcp_call` in the output | Ask again first. If it keeps happening, the knowledge isn't attached, or the instructions don't say what the knowledge base covers. Fix them in `lab2.py` / `Lab2.cs`, then run `create` again. |
 | 401/403/405 or `tool_user_error` in the run | The Foundry **project's** managed identity needs **Search Index Data Reader** on the search service ([setup step 5](00-setup.md#5-grant-permissions), row 4). |
 | Works in the playground, fails from code | The playground uses your portal sign-in. Run the setup check and see that `signed in as` shows the same account. |
 | Run completes with an empty answer | Retrieval returned nothing — check the knowledge base directly with the Lab 1 client to isolate which half is broken. |
