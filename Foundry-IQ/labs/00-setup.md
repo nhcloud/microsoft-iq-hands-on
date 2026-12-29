@@ -264,9 +264,9 @@ az role assignment list --scope $FOUNDRY_ID --query "[].{role:roleDefinitionName
 
 Compare the IDs with the ones you printed in 4c. You should see rows 1–4 in the first list and rows 5–8 in the second. Existing resources may list others too.
 
-Roles usually take effect within a few minutes, sometimes ten. If you get a 403 right after assigning, wait and retry before you debug anything else.
+Roles usually take effect within a few minutes, sometimes ten. If you get a 403 right after assigning, wait and retry. If it continues, check which account the samples use: the setup check in step 8 prints it.
 
-> The labs use `DefaultAzureCredential` throughout. No API keys appear anywhere in the lab code, and you should not put any there.
+> The labs use `DefaultAzureCredential` throughout. No API keys appear anywhere in the lab code, and you should not put any there. The samples set `AZURE_TOKEN_CREDENTIALS=AzureCliCredential`, so they sign in as your `az login` account. Without that, `DefaultAzureCredential` on an Azure VM uses the VM's own managed identity, which doesn't have these roles.
 
 ---
 
@@ -369,7 +369,7 @@ python setup_check.py
 dotnet run -- setup
 ```
 
-The last line should say `Ready.` This checks your settings and sign-in, and creates nothing. **It does not check roles**, so make sure you did the check at the end of step 5 as well.
+The last line should say `Ready.` The `signed in as` line must show the account you granted roles to: its object ID is the `me=` value from step 4c. This checks your settings and sign-in, and creates nothing. **It does not check roles**, so make sure you did the check at the end of step 5 as well.
 
 **Common failures**
 
@@ -382,7 +382,7 @@ The last line should say `Ready.` This checks your settings and sign-in, and cre
 | `MissingSubscription` or a scope starting with `C:/Program Files/Git` | Git Bash rewrote the resource ID. Run `export MSYS_NO_PATHCONV=1` and retry |
 | `Missing or unfilled in .env: ...` | Those values are empty or still hold the `<placeholder>`. Also check that `.env` is in `src/python` or `src/dotnet`, and that you're running from that folder |
 | Token request fails | Run `az login` again; check you selected the right tenant and subscription |
-| 403 later, in the labs | A role is missing or still taking effect. Recheck [step 5](#5-grant-permissions) |
+| 403 later, in the labs | A role is missing or still taking effect, or the samples are signed in as a different account. Compare `signed in as` with [step 5](#5-grant-permissions) |
 
 ---
 

@@ -130,7 +130,7 @@ var mcpEndpoint =
 
 The tool it exposes is `knowledge_base_retrieve`. Any MCP-capable client can call it — which includes agent frameworks you haven't written yet, and desktop MCP clients. That portability is the whole argument for this path.
 
-The agent also needs a way to sign in to that endpoint. The sample creates a **project connection** of type `RemoteTool`, which tells Foundry to call the endpoint as the project's managed identity. There is no key to store. It's one REST call; see `create_connection` / `CreateConnectionAsync`. You don't need to create anything in the portal.
+The agent also needs a way to sign in to that endpoint. The sample creates a **project connection** of type `RemoteTool`, which tells Foundry to call the endpoint as the project's managed identity. There is no key to store. It's one REST call; see `create_connection` in [`lab2.py`](../src/python/lab2.py#L87) or `CreateConnectionAsync` in [`Lab2.cs`](../src/dotnet/Lab2.cs#L82). You don't need to create anything in the portal.
 
 The connection says *who* calls the endpoint. What lets that identity in is the **Search Index Data Reader** role you gave it in setup (row 4).
 

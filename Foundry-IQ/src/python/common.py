@@ -50,6 +50,10 @@ CONNECTION_URL = (
     f"/connections/{PROJECT_CONNECTION_NAME}?api-version=2025-10-01-preview"
 )
 
+# Sign in as the "az login" account. Otherwise, on an Azure VM, DefaultAzureCredential
+# picks the VM's managed identity first. Set the variable yourself to override.
+if not os.getenv("AZURE_TOKEN_CREDENTIALS"):
+    os.environ["AZURE_TOKEN_CREDENTIALS"] = "AzureCliCredential"
 credential = DefaultAzureCredential()
 
 

@@ -53,7 +53,7 @@ Then read through the steps below to see what each part did. It's safe to run ag
 
 *(~6 min)*
 
-See `build_index` / `BuildIndex`. What it builds:
+The code is in the sample file, not in this guide: open [`lab1.py`](../src/python/lab1.py#L63) and find `build_index`, or open [`Lab1.cs`](../src/dotnet/Lab1.cs#L51) and find `BuildIndex`. You already ran it as part of the `lab1` command. What it builds:
 
 - A text field for the chunk content and a vector field (3072 dimensions for `text-embedding-3-large`).
 - A **vector search profile** using HNSW, with an Azure OpenAI vectorizer pointed at your embedding deployment — so the service embeds your text for you at index and query time.
@@ -418,7 +418,7 @@ In `BuildKnowledgeBase`, list both sources:
 | 403 while uploading documents | Your account needs **Search Index Data Contributor** (row 2). Being Owner doesn't cover it. |
 | 403 at `4. Asking` | Your account needs **Search Index Data Reader** (row 3). |
 | 401 or 403 that mentions the model or Azure OpenAI | The **search service's** managed identity is off, or lacks **Cognitive Services User** on the Foundry resource ([setup step 4a](00-setup.md#4a-the-search-services-identity) and row 5). |
-| 403 although every role is there | Just assigned? Wait up to ten minutes. Otherwise check that the search service allows role-based access ([setup step 3b](00-setup.md#3b-azure-ai-search-service)). |
+| 403 although every role is there | Just assigned? Wait up to ten minutes. Then run the setup check: `signed in as` must be the account that has the roles. Otherwise check that the search service allows role-based access ([setup step 3b](00-setup.md#3b-azure-ai-search-service)). |
 | Knowledge base creation fails | Semantic configuration missing from the index, or the model deployment name in `.env` doesn't match what's deployed. |
 | Answer comes back empty or "I don't know" | Index has no documents, or the question is outside the corpus. Check the document count first. |
 | Vectorizer errors at query time | The Azure OpenAI vectorizer can't reach your embedding deployment — check the deployment name, then the search service's identity and its Cognitive Services User role (row 5). |

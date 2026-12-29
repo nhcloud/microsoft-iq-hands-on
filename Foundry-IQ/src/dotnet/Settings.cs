@@ -16,11 +16,17 @@ static class Settings
     public const string Lab2Agent = "workshop-kb-agent";
     public const string Lab3Agent = "workshop-foundry-agent";
 
-    public static readonly TokenCredential Credential = new DefaultAzureCredential();
+    public static readonly TokenCredential Credential;
 
     static Settings()
     {
         DotNetEnv.Env.NoClobber().Load();
+
+        // Sign in as the "az login" account. Otherwise, on an Azure VM, DefaultAzureCredential
+        // picks the VM's managed identity first. Set the variable yourself to override.
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AZURE_TOKEN_CREDENTIALS")))
+            Environment.SetEnvironmentVariable("AZURE_TOKEN_CREDENTIALS", "AzureCliCredential");
+        Credential = new DefaultAzureCredential();
 
         SearchEndpoint = Get("SEARCH_ENDPOINT").TrimEnd('/');
         AoaiEndpoint = Get("AOAI_ENDPOINT").TrimEnd('/');
