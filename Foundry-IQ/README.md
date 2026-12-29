@@ -16,7 +16,7 @@ The deck is delivered in three teaching blocks. Each block sets up the lab that 
 | 3 | **Lab 1** — index → knowledge source → knowledge base → first cited answer | 25 min | 0:20 – 0:45 |
 | 4 | **Slides — Block B:** hybrid search, reasoning effort, three ways to wire a KB into an agent | 8 min | 0:45 – 0:53 |
 | 5 | **Lab 2** — publish the KB over MCP, let your own agent call it | 22 min | 0:53 – 1:15 |
-| 6 | **Slides — Block C:** Foundry Agent Service, run steps, who owns the loop | 8 min | 1:15 – 1:23 |
+| 6 | **Slides — Block C:** Foundry Agent Service, output items, who owns the loop | 8 min | 1:15 – 1:23 |
 | 7 | **Lab 3** — a Foundry agent that owns its knowledge, called from your code | 22 min | 1:23 – 1:45 |
 | 8 | **Conclusion** — the two paths compared, governance, cleanup, Q&A | 15 min | 1:45 – 2:00 |
 
@@ -36,7 +36,7 @@ Setup is pre-work, not lab time. Attendees arrive with the prerequisites in `00-
 | 11–13 | **4. Block B** | Quality knobs: hybrid search + effort · Using Foundry IQ inside agents · Lab 2 brief |
 | 14 | **5. Lab 2** | **LAB 2** divider — 22 min · EFFORT · MCP · TOOL · RUN |
 | 15–16 | **6. Block C** | Inside a Foundry agent run · Lab 3 brief |
-| 17 | **7. Lab 3** | **LAB 3** divider — 22 min · AGENT · CALL · RUN · STEPS |
+| 17 | **7. Lab 3** | **LAB 3** divider — 22 min · AGENT · CALL · RUN · ITEMS |
 | 18–21 | **8. Conclusion** | Two ways to ground your agent · Governance you get for free · References · Q & A |
 
 The three divider slides carry each lab's objective, time box and "done when" line. Put them up and leave them up — they're the room's clock and its instruction sheet while you walk the tables.
